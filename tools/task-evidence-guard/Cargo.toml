@@ -1,0 +1,9 @@
+[package]
+name = "task-evidence-guard"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance TaskRegistry execution evidence normalizer and validation guard"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }

@@ -1,0 +1,10 @@
+.for-ai-qa-cards { margin-top: 18px; }
+.for-ai-qa-cards h4 { margin: 0 0 8px; font-size: 0.95rem; }
+#forAiQaCardsStatus { margin: 0 0 8px; color: var(--text-secondary, #777); }
+#forAiQaCardList { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.for-ai-qa-card { min-width: 0; padding: 12px; border: 1px solid var(--border-color, #ddd); border-radius: 10px; overflow-wrap: anywhere; }
+.for-ai-qa-card h5, .for-ai-qa-card p { margin: 0; }
+.for-ai-qa-card h5 { font-size: 0.9rem; }
+.for-ai-qa-card p { margin-top: 5px; line-height: 1.45; }
+.for-ai-qa-card-time, .for-ai-qa-card-diagnostic { color: var(--text-secondary, #777); font-size: 0.82rem; }
+.for-ai-qa-card.status-failed, .for-ai-qa-card.status-blocked { border-inline-start: 3px solid #b54708; }

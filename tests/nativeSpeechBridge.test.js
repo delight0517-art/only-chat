@@ -1,0 +1,44 @@
+'use strict';
+
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const source = fs.readFileSync(path.join(__dirname, '../src/ui/desktop/app.js'), 'utf8');
+const nativeSource = fs.readFileSync(path.join(__dirname, '../macOS/OnlyChatApp.swift'), 'utf8');
+const markup = fs.readFileSync(path.join(__dirname, '../src/ui/desktop/index.html'), 'utf8');
+const mainStart = nativeSource.indexOf('static func main() {');
+const mainEnd = nativeSource.indexOf('func applicationDidFinishLaunching', mainStart);
+assert(mainStart >= 0 && mainEnd > mainStart, 'native app entry point should exist');
+const appMain = nativeSource.slice(mainStart, mainEnd);
+assert.match(appMain, /NSRunningApplication\.runningApplications\(withBundleIdentifier: bundleIdentifier\)/, 'a second launch should find the existing app bundle instance');
+assert.match(appMain, /existing\.activate\(options: \[\.activateAllWindows\]\)/, 'a second launch should surface the existing app window');
+assert(appMain.indexOf('exit(EXIT_SUCCESS)') >= 0 && appMain.indexOf('exit(EXIT_SUCCESS)') < appMain.indexOf('app.run()'), 'a second launch should exit before creating another app runtime');
+assert(appMain.indexOf('guard claimSingleInstanceLock()') >= 0 && appMain.indexOf('guard claimSingleInstanceLock()') < appMain.indexOf('app.run()'), 'the process must claim its atomic lock before entering the app event loop');
+const lockStart = nativeSource.indexOf('private static func claimSingleInstanceLock() -> Bool {');
+const lockEnd = nativeSource.indexOf('\n    func applicationDidFinishLaunching', lockStart);
+assert(lockStart >= 0 && lockEnd > lockStart, 'the native single-instance lock implementation should exist');
+const lockBody = nativeSource.slice(lockStart, lockEnd);
+assert.match(lockBody, /O_CREAT \| O_RDWR \| O_NOFOLLOW \| O_CLOEXEC/, 'the lock file must not follow symlinks or leak into child processes');
+assert.match(lockBody, /metadata\.st_uid == getuid\(\)/, 'the lock file must belong to the current user');
+assert.match(lockBody, /\(metadata\.st_mode & S_IFMT\) == S_IFREG/, 'the lock file must be a regular file');
+assert.match(lockBody, /\(metadata\.st_mode & 0o077\) == 0/, 'the lock file must not grant group or other permissions');
+assert.match(lockBody, /flock\(descriptor, LOCK_EX \| LOCK_NB\)/, 'concurrent launches must use a non-blocking exclusive OS lock');
+assert.match(lockBody, /runningApplications\(withBundleIdentifier:[\s\S]*?existing\.activate\(options: \[\.activateAllWindows\]\)/, 'a lock collision should surface the winning process when it appears');
+assert.match(lockBody, /singleInstanceLockFD = descriptor/, 'the lock descriptor must stay open for the lifetime of the app process');
+assert.doesNotMatch(markup, /id="voiceMemoDialog"/, 'voice transcription must stay in the chat composer');
+assert.match(markup, /id="voiceWaveform"/, 'the composer must include an inline waveform');
+const start = source.indexOf('async function startSpeechMemo() {');
+const stop = source.indexOf('\nfunction stopSpeechMemo()', start);
+assert(start >= 0 && stop > start, 'the microphone capture flow should exist');
+const capture = source.slice(start, stop);
+assert.match(capture, /navigator\.mediaDevices\.getUserMedia\(\{ audio: true \}\)/, 'capture should use the requested microphone');
+assert.match(capture, /new MediaRecorder\(/, 'captured audio should be recorded for AI transcription');
+assert.match(capture, /startSpeechWaveform\(speechMediaStream\)/, 'recording should animate the live waveform');
+assert.match(capture, /transcribeSpeechMemo\(blob, true\)/, 'stopping capture should begin automatic transcription and send');
+assert.doesNotMatch(capture, /nativeSpeech\.postMessage\('start'\)/, 'the composer mic should use the AI transcription path, not native dictation');
+assert.match(source, /fetch\('\/api\/audio\/transcribe'/, 'audio should be sent through the local AI transcription endpoint');
+assert.match(source, /await handleSend\(\)/, 'a valid transcript should be sent automatically');
+assert.match(source, /if \(isRecording\) \{ stopSpeechMemo\(\); return; \}/, 'Enter should stop recording before the normal send path');
+
+console.log('inline waveform microphone uses local AI transcription and automatic chat send');
